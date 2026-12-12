@@ -1,11 +1,13 @@
 'use client'
 
 import Link from 'next/link'
+import { useRegisterPageBack } from '@/lib/pageBack'
 import { Button } from './Button'
 
 /* ─── PageHeader ──────────────────────────────────────────────────────────────
    Toolbar above a page's content: back link, subtitle, meta, actions.
    The screen title lives only in the AppShell header; this never repeats it.
+   Page buttons stay here, in the page, never in the top bar.
    Renders nothing when there is no back link, subtitle, meta or action.
    Usage:
      <PageHeader
@@ -27,15 +29,15 @@ export function PageHeader({
   /** Inline secondary info (counts, live indicators, as-of time). */
   meta?: React.ReactNode
 }) {
+  useRegisterPageBack(Boolean(backHref))
   if (!backHref && !subtitle && !meta && !action) return null
   return (
-    <div className="mb-qp-gap flex min-h-qp-ctl flex-wrap items-center justify-between gap-2">
-      <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
+    <div className="mb-qp-gap flex min-h-qp-ctl flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1">
         {backHref ? (
           <Link
             href={backHref}
-            className="flex items-center gap-1 text-xs font-medium transition-colors hover:text-[var(--qp-text-primary)]"
-            style={{ color: 'var(--qp-text-muted)' }}
+            className="flex items-center gap-1 text-[13px] font-medium text-qp-subtle transition-colors hover:text-qp-ink"
           >
             <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
               <polyline points="15 18 9 12 15 6"/>
@@ -44,11 +46,15 @@ export function PageHeader({
           </Link>
         ) : null}
         {subtitle ? (
-          <p className="text-xs" style={{ color: 'var(--qp-text-muted)' }}>{subtitle}</p>
+          <p className="text-[13px] text-qp-subtle">{subtitle}</p>
         ) : null}
-        {meta ? <div className="text-xs" style={{ color: 'var(--qp-text-muted)' }}>{meta}</div> : null}
+        {meta ? <div className="text-[13px] text-qp-subtle">{meta}</div> : null}
       </div>
-      {action ? <div className="ml-auto flex flex-wrap items-center gap-1.5">{action}</div> : null}
+      {action ? (
+        <div className="flex flex-wrap items-center justify-end gap-2 sm:ml-auto sm:shrink-0">
+          {action}
+        </div>
+      ) : null}
     </div>
   )
 }
@@ -138,7 +144,7 @@ export function ErrorAlert({ message, type = 'error' }: { message: string | null
   return (
     <div
       role={type === 'error' ? 'alert' : 'status'}
-      className="flex items-center gap-2 rounded-qp border px-3 py-2 text-xs font-medium"
+      className="flex items-center gap-2 rounded-qp border px-3.5 py-2.5 text-[13px] font-medium"
       style={{
         backgroundColor: type === 'error' ? 'var(--qp-danger-bg)' : 'var(--qp-success-bg)',
         borderColor: type === 'error' ? 'var(--qp-danger-border)' : 'var(--qp-success-border)',
@@ -166,11 +172,22 @@ export function ErrorAlert({ message, type = 'error' }: { message: string | null
 ──────────────────────────────────────────────────────────────────────────── */
 export function LoadingSpinner() {
   return (
-    <div className="flex items-center gap-2 py-4" style={{ color: 'var(--qp-text-muted)' }}>
+    <div className="flex items-center gap-2 py-6 text-qp-subtle">
       <svg className="animate-spin" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
         <path d="M21 12a9 9 0 1 1-6.219-8.56"/>
       </svg>
-      <span className="text-xs">Loading...</span>
+      <span className="text-sm">Loading…</span>
+    </div>
+  )
+}
+
+/* ─── PageLoading ─────────────────────────────────────────────────────────────
+   Whole-screen placeholder while the session / first fetch resolves.
+──────────────────────────────────────────────────────────────────────────── */
+export function PageLoading() {
+  return (
+    <div className="flex min-h-[50vh] items-center justify-center" role="status" aria-label="Loading">
+      <LoadingSpinner />
     </div>
   )
 }

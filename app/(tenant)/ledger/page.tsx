@@ -5,12 +5,13 @@ import { parseAsBoolean, parseAsInteger, parseAsString, useQueryStates } from 'n
 import type { BankAccountListItem, LedgerAdjustment, LedgerStatement, UserListItem } from '@quickerpay/shared-types'
 import { LEDGER_DIRECTIONS, LEDGER_EVENT_TYPES } from '@quickerpay/shared-types'
 import { AppShell } from '@/components/layout/AppShell'
-import { PageHeader, PrimaryButton, ErrorAlert } from '@/components/ui/PageHeader'
+import { PageHeader, PrimaryButton, ErrorAlert, PageLoading } from '@/components/ui/PageHeader'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { DataTable, EmptyState, ExportButton, FilterBar, TableSkeleton } from '@/components/ui/FilterBar'
 import { FormGrid } from '@/components/forms/FormGrid'
 import { FormSection } from '@/components/forms/FormSection'
 import { FormShell } from '@/components/forms/FormShell'
+import { Checkbox } from '@/components/forms/Checkbox'
 import { Input } from '@/components/forms/Input'
 import { Select } from '@/components/forms/Select'
 import { FormField } from '@/components/forms/FormField'
@@ -64,6 +65,35 @@ export default function LedgerPage() {
   /** SA/Admin pick in Account dropdown; Auditor may open via dashboard drill. */
   const canViewMyAccount = canPickMyAccount || user?.role === 'AUDITOR'
   const isMerchant = user?.role === 'MERCHANT'
+  /** CHECK column (cross-verify flag): platform team only. The API re-checks the role. */
+  const canCheck = user?.role === 'SUPER_ADMIN' || user?.role === 'ADMIN'
+  const [checkBusy, setCheckBusy] = useState<Set<string>>(() => new Set())
+
+  const setRowChecked = useCallback((rowId: string, checked: boolean) => {
+    setStatement((current) =>
+      current ? { ...current, lines: current.lines.map((line) => (line.id === rowId ? { ...line, checked } : line)) } : current,
+    )
+  }, [])
+
+  const toggleCheck = useCallback(
+    async (rowId: string, checked: boolean) => {
+      setRowChecked(rowId, checked)
+      setCheckBusy((busy) => new Set(busy).add(rowId))
+      try {
+        await apiRequest('/api/v1/ledger/checks', { method: 'PUT', body: { row_id: rowId, checked } })
+      } catch (caught) {
+        setRowChecked(rowId, !checked)
+        toast.error(caught instanceof ApiClientError ? caught.message : 'Could not update check')
+      } finally {
+        setCheckBusy((busy) => {
+          const next = new Set(busy)
+          next.delete(rowId)
+          return next
+        })
+      }
+    },
+    [setRowChecked],
+  )
 
   const load = useCallback(async () => {
     if (!isMerchant) {
@@ -156,7 +186,7 @@ export default function LedgerPage() {
     void load()
   }, [ready, allowed, isWide, isMerchant, canPickMyAccount, user, load])
 
-  if (!ready || !user) return <p className="p-3 text-xs text-zinc-500">Loading</p>
+  if (!ready || !user) return <PageLoading />
   if (!allowed) return Forbidden
 
   const title = isMerchant
@@ -383,7 +413,7 @@ export default function LedgerPage() {
               <div className="flex h-10 items-center px-1">
                 <input
                   type="checkbox"
-                  className="h-4 w-4 rounded border-zinc-300 text-teal-600 focus:ring-teal-600"
+                  className="h-4 w-4 rounded border-qp-border text-qp-primary focus:ring-[var(--qp-primary-ring)]"
                   checked={filters.show_deleted_unclaimed}
                   onChange={(event) => void setFilters({ show_deleted_unclaimed: event.target.checked, page: 1 })}
                   aria-label="Show deleted unclaimed"
@@ -439,8 +469,19 @@ export default function LedgerPage() {
           { key: 'remark', heading: 'REMARK' },
           { key: 'ref', heading: 'Gateway Ref. No' },
           { key: 'utr', heading: 'UTR' },
+          ...(canCheck && !isMerchant ? [{ key: 'check', heading: 'CHECK' }] : []),
         ]}
-        rows={(statement?.lines ?? []).map((row) => ({
+        rows={(statement?.lines ?? []).map((row, index) => ({
+          _rowKey: row.id || `row-${index}`,
+          check:
+            row.id && row.checked !== undefined ? (
+              <Checkbox
+                aria-label="Cross-verified"
+                checked={row.checked}
+                disabled={checkBusy.has(row.id)}
+                onChange={(event) => void toggleCheck(row.id as string, event.target.checked)}
+              />
+            ) : null,
           when: formatDateTimeIst(row.created_at),
           credit: <MoneyDisplay amountMinor={row.credit_minor} />,
           debit: <MoneyDisplay amountMinor={row.debit_minor} />,

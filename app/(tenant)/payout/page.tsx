@@ -12,7 +12,7 @@ import type {
 import { PAYOUT_STATUSES } from '@quickerpay/shared-types'
 import { toast } from 'sonner'
 import { AppShell } from '@/components/layout/AppShell'
-import { PageHeader, PrimaryButton } from '@/components/ui/PageHeader'
+import { PageHeader, PrimaryButton, PageLoading } from '@/components/ui/PageHeader'
 import { DataTable, EmptyState, ExportButton, FilterBar, StatusBadge, TableSkeleton } from '@/components/ui/FilterBar'
 import { FormShell } from '@/components/forms/FormShell'
 import { FormSection } from '@/components/forms/FormSection'
@@ -33,7 +33,7 @@ import { apiListRequest, apiRequest, ApiClientError } from '@/lib/api'
 import { formatDateTimeIst } from '@/lib/datetime'
 import { downloadExport } from '@/lib/export'
 import { bankerLabel, merchantLabel } from '@/lib/labels'
-import { canSeeMerchants, canSeeOwnPanelUsernames } from '@/lib/merchant-visibility'
+import { canSeeMerchants } from '@/lib/merchant-visibility'
 import { canAssignPayoutBanker } from '@/lib/payout-assign'
 import { MoneyDisplay } from '@/lib/money'
 import { fromMinor } from '@quickerpay/money'
@@ -42,6 +42,17 @@ import { isLabConsole } from '@/lib/lab'
 import { SuperAdminDirectoryFilters, useSuperAdminDirectory } from '@/lib/useDirectory'
 import { useTenantScreen } from '@/lib/useTenantScreen'
 import { useQueueSync } from '@/lib/live/useQueueSync'
+
+/** Date over time, each kept whole, so every status lists times the same way. */
+function DateTimeCell({ value }: { value: string | null | undefined }) {
+  const [date, time] = formatDateTimeIst(value).split(', ')
+  return (
+    <span className="inline-flex flex-col whitespace-nowrap">
+      <span>{date}</span>
+      {time ? <span>{time}</span> : null}
+    </span>
+  )
+}
 
 export default function PayoutPage() {
   const { ready, user, menus, accessToken, allowed, Forbidden } = useTenantScreen('PAYOUT')
@@ -57,6 +68,8 @@ export default function PayoutPage() {
     page: parseAsInteger.withDefault(1),
     page_size: parseAsInteger.withDefault(10),
   })
+  /** The pending queue hides Action Time and Reason: those only carry values once a row is actioned. */
+  const isPendingView = filters.status === 'INITIATE'
   const [rows, setRows] = useState<PayoutListItem[]>([])
   const [pagination, setPagination] = useState<Pagination | null>(null)
   const [, setError] = useState<string | null>(null)
@@ -219,9 +232,8 @@ export default function PayoutPage() {
   }, [accessToken, allowed, menus, user?.role])
 
   const { isSuperAdmin, canFilterMerchants, admins, merchants: directoryMerchants } = useSuperAdminDirectory(accessToken, user?.role)
-  const showPanelUsername = canSeeOwnPanelUsernames(user?.role)
 
-  if (!ready || !user) return <p className="p-3 text-xs text-zinc-500">Loading</p>
+  if (!ready || !user) return <PageLoading />
   if (!allowed) return Forbidden
 
   const createMerchants = merchants.length > 0 ? merchants : directoryMerchants.filter((row) => row.status === 'ACTIVE')
@@ -360,11 +372,11 @@ export default function PayoutPage() {
         </div>
       ) : null}
       {pendingOnPage1 > 0 && filters.page > 1 ? (
-        <div className="mb-2 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+        <div className="mb-2 rounded border border-[var(--qp-warning-border)] bg-qp-warning-bg px-3 py-2 text-sm text-qp-warning">
           {pendingOnPage1} new pay-out{pendingOnPage1 === 1 ? '' : 's'} on page 1.{' '}
           <button
             type="button"
-            className="underline"
+            className="font-semibold text-qp-primary underline-offset-2 hover:underline"
             onClick={() => void setFilters({ page: 1 })}
             aria-label="Go to page 1"
           >
@@ -626,11 +638,16 @@ export default function PayoutPage() {
             { key: 'amount', heading: 'AMOUNT' },
             { key: 'utr', heading: 'UTR' },
             { key: 'created', heading: 'CREATED' },
-            ...(showPanelUsername ? [{ key: 'username', heading: 'USERNAME' }] : []),
             ...(isMerchant ? [{ key: 'assignment', heading: 'ASSIGNMENT' }] : []),
             { key: 'bank', heading: 'BANK DETAILS' },
             { key: 'status', heading: 'STATUS' },
-            { key: 'actions', heading: 'ACTION' },
+            ...(isPendingView
+              ? []
+              : [
+                  { key: 'actionTime', heading: 'ACTION TIME' },
+                  { key: 'reason', heading: 'REASON' },
+                ]),
+            { key: 'actions', heading: 'ACTION', nowrap: true, sticky: 'right' as const },
           ]}
           rows={rows.map((row) => ({
             ...(canAssignRows
@@ -664,19 +681,14 @@ export default function PayoutPage() {
             created:
               row.source === 'API' || row.source === 'MERCHANT' ? (
                 <span className="flex flex-col">
-                  <span>{formatDateTimeIst(row.created_at)}</span>
+                  <DateTimeCell value={row.created_at} />
                   <span className="text-[11px] font-semibold" style={{ color: 'var(--qp-primary)' }}>
                     {row.source === 'API' ? 'API' : merchantLabel()}
                   </span>
                 </span>
               ) : (
-                formatDateTimeIst(row.created_at)
+                <DateTimeCell value={row.created_at} />
               ),
-            ...(showPanelUsername
-              ? {
-                  username: row.supago_username ?? '—',
-                }
-              : {}),
             ...(isMerchant
               ? {
                   assignment: row.banker_user_id ? 'Assigned' : 'Not assigned',
@@ -684,8 +696,15 @@ export default function PayoutPage() {
               : {}),
             bank: <PayoutBankDetailsCell row={row} />,
             status: <StatusBadge status={row.status} />,
+            actionTime: <DateTimeCell value={row.action_at} />,
+            reason:
+              row.status === 'REJECTED' && row.failure_reason ? (
+                <span className="mx-auto block w-max max-w-[180px] [overflow-wrap:anywhere]">{row.failure_reason}</span>
+              ) : (
+                '—'
+              ),
             actions: (
-              <span className="flex flex-wrap items-center gap-1">
+              <span className="flex items-center gap-1">
                 <IconButton href={`/payout/${row.id}`} icon={<Eye size={15} strokeWidth={1.75} />} tooltip="View details" />
                 {row.has_attachment ? (
                   <IconButton

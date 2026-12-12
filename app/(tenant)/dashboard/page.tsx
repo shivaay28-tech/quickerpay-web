@@ -9,11 +9,10 @@ import type {
   DashboardSummary,
   MenuCode,
   MerchantListItem,
-  UpiAccountListItem,
   UserListItem,
 } from '@quickerpay/shared-types'
 import { AppShell } from '@/components/layout/AppShell'
-import { ErrorAlert } from '@/components/ui/PageHeader'
+import { ErrorAlert, PageLoading } from '@/components/ui/PageHeader'
 import { DataTable, EmptyState, FilterBar, StatCard, type StatTone } from '@/components/ui/FilterBar'
 import { BarChart, type BarDatum, type BarSeries } from '@/components/charts/BarChart'
 import { ChartCard, ChartLegend, SegmentedToggle } from '@/components/charts/ChartCard'
@@ -106,14 +105,14 @@ const METRIC_OPTIONS: ReadonlyArray<{ id: Metric; label: string }> = [
 ]
 
 const FLOW_SERIES: ReadonlyArray<BarSeries> = [
-  { key: 'payin', label: 'Pay-in', color: 'var(--qp-primary)' },
-  { key: 'payout', label: 'Pay-out', color: 'var(--qp-warning)' },
+  { key: 'payin', label: 'Pay-in', color: 'var(--qp-accent)' },
+  { key: 'payout', label: 'Pay-out', color: 'var(--qp-tone-amber-icon)' },
 ]
 
 function DashboardSection({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="space-y-2">
-      <h2 className="text-[11px] font-semibold uppercase tracking-wide" style={{ color: 'var(--qp-text-muted)' }}>
+      <h2 className="text-xs font-bold uppercase tracking-[0.04em] text-qp-subtle">
         {title}
       </h2>
       {children}
@@ -135,7 +134,6 @@ export default function DashboardPage() {
     banker_user_id: parseAsString.withDefault(''),
     merchant_id: parseAsString.withDefault(''),
     bank_account_id: parseAsString.withDefault(''),
-    upi_account_id: parseAsString.withDefault(''),
   })
   const [data, setData] = useState<DashboardSummary>(EMPTY)
   const [insights, setInsights] = useState<DashboardInsights>(EMPTY_INSIGHTS)
@@ -146,7 +144,6 @@ export default function DashboardPage() {
   const [admins, setAdmins] = useState<UserListItem[]>([])
   const [merchants, setMerchants] = useState<MerchantListItem[]>([])
   const [banks, setBanks] = useState<BankAccountListItem[]>([])
-  const [upis, setUpis] = useState<UpiAccountListItem[]>([])
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -158,7 +155,6 @@ export default function DashboardPage() {
     if (filters.banker_user_id) query.set('banker_user_id', filters.banker_user_id)
     if (filters.merchant_id) query.set('merchant_id', filters.merchant_id)
     if (filters.bank_account_id) query.set('bank_account_id', filters.bank_account_id)
-    if (filters.upi_account_id) query.set('upi_account_id', filters.upi_account_id)
     const [summaryResult, insightsResult] = await Promise.allSettled([
       apiRequest<DashboardSummary>(`/api/v1/dashboard/summary?${query}`),
       apiRequest<DashboardInsights>(`/api/v1/dashboard/insights?${query}`),
@@ -171,7 +167,7 @@ export default function DashboardPage() {
       setInsightsError(errorText(insightsResult.reason, 'Could not load charts'))
     }
     setLoading(false)
-  }, [filters.date_from, filters.date_to, filters.banker_user_id, filters.merchant_id, filters.bank_account_id, filters.upi_account_id])
+  }, [filters.date_from, filters.date_to, filters.banker_user_id, filters.merchant_id, filters.bank_account_id])
 
   useEffect(() => {
     if (ready && allowed) void load()
@@ -200,17 +196,11 @@ export default function DashboardPage() {
               () => ({ items: [] as BankAccountListItem[] }),
             )
           : Promise.resolve({ items: [] as BankAccountListItem[] }),
-        isSuperAdmin
-          ? apiListRequest<UpiAccountListItem>('/api/v1/upi-accounts?page_size=100', { token: accessToken }).catch(() => ({
-              items: [] as UpiAccountListItem[],
-            }))
-          : Promise.resolve({ items: [] as UpiAccountListItem[] }),
       ])
-        .then(([adminRows, merchantRows, bankRows, upiRows]) => {
+        .then(([adminRows, merchantRows, bankRows]) => {
           setAdmins(adminRows.items)
           setMerchants(merchantRows.items)
           setBanks(bankRows.items)
-          setUpis(upiRows.items)
         })
         .catch(() => {
           // Per-request catches above should absorb failures; keep the shell usable.
@@ -253,7 +243,7 @@ export default function DashboardPage() {
     [data.banker_wise, canView, range],
   )
 
-  if (!ready || !user) return <p className="p-3 text-xs text-zinc-500">Loading</p>
+  if (!ready || !user) return <PageLoading />
   if (!allowed) return Forbidden
 
   const isAdmin = user.role === 'BANKER' || user.role === 'OPERATOR'
@@ -400,7 +390,7 @@ export default function DashboardPage() {
   }
 
   return (
-    <AppShell title={isAdmin ? 'Payment Gateway Overview' : ''} role={user.role} menus={menus}>
+    <AppShell title={isAdmin ? 'Payment Gateway Overview' : 'Dashboard'} role={user.role} menus={menus}>
       <FilterBar
         onApply={() => void load()}
         onClear={() =>
@@ -410,7 +400,6 @@ export default function DashboardPage() {
             banker_user_id: '',
             merchant_id: '',
             bank_account_id: '',
-            upi_account_id: '',
           })
         }
         onReload={() => void load()}
@@ -467,18 +456,6 @@ export default function DashboardPage() {
                 ))}
               </Select>
             </FormField>
-            <FormField label="UPI">
-              <Select
-                aria-label="UPI"
-                value={filters.upi_account_id}
-                onChange={(event) => void setFilters({ upi_account_id: event.target.value })}
-              >
-                <option value="">All UPIs</option>
-                {upis.map((row) => (
-                  <option key={row.id} value={row.id}>{row.upi_address}</option>
-                ))}
-              </Select>
-            </FormField>
           </>
         ) : user.role === 'ADMIN' ? (
           <FormField label={merchantLabel()}>
@@ -503,7 +480,7 @@ export default function DashboardPage() {
       <div className="space-y-5" aria-busy={loading}>
         <DashboardSection title={isOperator ? 'Queue' : 'Volume'}>
         {isOperator ? (
-          <div className="grid grid-cols-2 gap-qp-gap md:grid-cols-5">
+          <div className="grid grid-cols-2 gap-qp-gap md:grid-cols-3 xl:grid-cols-5">
             <StatCard label="Assigned queue" tone={attention(data.assigned_queue_depth)} href={payinHref('status=IN_PROCESS')}>{data.assigned_queue_depth}</StatCard>
             <StatCard label="Processed today" tone={data.processed_today > 0 ? 'success' : 'neutral'} href={payinHref(`status=COMPLETED&${range}`)}>{data.processed_today}</StatCard>
             <StatCard label="Pending UTRs" tone={attention(data.pending_utrs)} href={canView('UTR') ? '/utr?status=PENDING' : undefined}>{data.pending_utrs}</StatCard>
@@ -521,7 +498,7 @@ export default function DashboardPage() {
           </div>
         ) : isAdmin ? (
           <div className="space-y-qp-gap">
-            <div className="grid grid-cols-2 gap-qp-gap md:grid-cols-4">
+            <div className="grid grid-cols-2 gap-qp-gap xl:grid-cols-4">
               <StatCard label="Total Pay-in" tone="success" hint={`${data.payin.count} txns`} href={payinHref(`status=COMPLETED&${range}`)}>
                 <MoneyDisplay amountMinor={data.payin.amount_minor} />
               </StatCard>
@@ -542,7 +519,7 @@ export default function DashboardPage() {
                 </StatCard>
               ) : null}
             </div>
-            <div className="grid grid-cols-2 gap-qp-gap sm:grid-cols-3 lg:grid-cols-5">
+            <div className="grid grid-cols-2 gap-qp-gap md:grid-cols-3 xl:grid-cols-5">
               <StatCard label="Commission PAYIN" tone="success" href={canView('COMMISSION') ? `/commission?${range}` : undefined}>
                 <MoneyDisplay amountMinor={data.commission_by_kind.find((row) => row.rate_kind === 'PAYIN')?.banker_commission_minor} />
               </StatCard>
@@ -553,13 +530,13 @@ export default function DashboardPage() {
               <StatCard label="Pending UTRs" tone={attention(data.pending_utrs)} href={canView('UTR') ? '/utr?status=PENDING' : undefined}>{data.pending_utrs}</StatCard>
               <StatCard label="Unclaimed UTRs" tone={attention(data.unclaimed_utrs)} href={canView('UTR') ? '/utr?status=UNCLAIMED' : undefined}>
                 <MoneyDisplay amountMinor={data.unclaimed_amount_minor} />
-                <p className="text-[10px] text-zinc-500">{data.unclaimed_utrs} entries</p>
+                <p className="text-[10px] text-qp-subtle">{data.unclaimed_utrs} entries</p>
               </StatCard>
               <StatCard label="Failed" tone={problem(data.failed_transactions)} href={failedHref}>{data.failed_transactions}</StatCard>
             </div>
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-qp-gap md:grid-cols-3 lg:grid-cols-5">
+          <div className="grid grid-cols-2 gap-qp-gap md:grid-cols-3 xl:grid-cols-5">
             <StatCard label="PAY-IN" tone="success" hint={`${data.payin.count} txns`} href={payinHref(`status=COMPLETED&${range}`)}>
               <MoneyDisplay amountMinor={data.payin.amount_minor} />
             </StatCard>
