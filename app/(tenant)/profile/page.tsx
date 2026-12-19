@@ -276,7 +276,7 @@ export default function ProfilePage() {
                   <p className="text-sm text-[var(--qp-text-primary)] mb-qp-gap">Telegram is <strong>not linked</strong>.</p>
                   <p className="text-sm text-[var(--qp-text-primary)]">
                     Open SAFEPAY247 Ops in a private chat and send <span className="font-mono">/login</span> with
-                    your CRM username and password. The bot session lasts 1 hour. CRM login is unchanged.
+                    your CRM username and password. The bot session lasts 24 hours. CRM login is unchanged.
                   </p>
                 </div>
               )}
