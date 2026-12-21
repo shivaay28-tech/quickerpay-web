@@ -30,6 +30,11 @@ export interface HawalaPartyRef {
   label: string
   /** Current ledger balance before this transfer (when known). */
   balance_minor: number | null
+  /**
+   * Signed change this Hawala makes to `balance_minor` once COMPLETED (paise):
+   * `+amount_minor` on the debit side, `-amount_minor` on the credit side.
+   */
+  effect_minor: number
 }
 
 /** One pickable Hawala side. `code` is the tenant-wide unique code (party / merchant code, or username). */

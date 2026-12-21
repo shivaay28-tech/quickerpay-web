@@ -1,5 +1,7 @@
 /** SafePay247 ops Telegram bot contract. docs/12_TELEGRAM_BOT.md */
 
+import type { HawalaListItem } from './hawala'
+
 export const BOT_TOKEN_HEADER = 'x-qp-bot-token'
 export const TELEGRAM_USER_HEADER = 'x-qp-telegram-user-id'
 
@@ -56,5 +58,9 @@ export interface BotEventPayload {
     debit_balance_minor?: number | null
     credit_balance_minor?: number | null
     utr?: string | null
+    /** Every `hawala.*` event: the full row (final state on completed / rejected) the private card renders. */
+    hawala?: HawalaListItem
+    /** `hawala.pending_approval` only: Telegram ids of ACTIVE links held by ACTIVE Super Admins. */
+    approver_telegram_user_ids?: string[]
   }
 }
