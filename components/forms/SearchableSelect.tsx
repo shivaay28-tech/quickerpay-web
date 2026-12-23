@@ -172,7 +172,7 @@ export function SearchableSelect<T extends SearchableOption>({
                       pick(option)
                     }}
                     onMouseEnter={() => setActive(index)}
-                    className="cursor-pointer truncate px-qp-ctl-x py-1.5"
+                    className="cursor-pointer [overflow-wrap:anywhere] px-qp-ctl-x py-1.5"
                     style={{
                       color: 'var(--qp-text-primary)',
                       backgroundColor: index === active ? 'var(--qp-primary-light)' : undefined,

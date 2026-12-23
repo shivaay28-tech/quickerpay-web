@@ -328,7 +328,7 @@ export default function DashboardPage() {
     const cards = data.merchant
     const money = (amount: number | undefined) => <MoneyDisplay amountMinor={amount ?? 0} />
     const withCount = (card: { amount_minor: number; count: number } | undefined) => (
-      <span className="inline-flex items-baseline gap-1">
+      <span className="inline-flex flex-wrap items-baseline gap-x-1">
         {money(card?.amount_minor)}
         <span className="text-sm font-normal" style={{ color: 'var(--qp-text-muted)' }}>({card?.count ?? 0})</span>
       </span>

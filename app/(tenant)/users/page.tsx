@@ -29,7 +29,7 @@ import { useTenantScreen } from '@/lib/useTenantScreen'
 import { MerchantUsersPanel } from '@/components/merchant-users/MerchantUsersPanel'
 
 /** Staff roles on User Management — Bankers live on Banker Master. */
-const STAFF_FILTER_ROLES = ['ADMIN', 'OPERATOR', 'AUDITOR'] as const
+const STAFF_FILTER_ROLES = ['ADMIN', 'OPERATOR', 'AUDITOR', 'MERCHANT'] as const
 
 export default function UsersPage() {
   const { ready, user, menus, accessToken, allowed, Forbidden } = useTenantScreen('USERS')
@@ -73,18 +73,14 @@ export default function UsersPage() {
     if (filters.role) {
       query.set('role', filters.role)
     } else if (isSuperAdmin) {
-      // Default list excludes Bankers (those live on Banker Master).
-      // API filters one role; fetch a larger page and drop BANKER client-side when unfiltered.
+      // Bankers live on Banker Master. The API leaves them out so pages and totals stay true.
+      query.set('exclude_role', 'BANKER')
     }
     if (filters.status) query.set('status', filters.status)
     if (filters.q) query.set('q', filters.q)
     try {
       const result = await apiListRequest<UserListItem>(`/api/v1/users?${query}`)
-      const items =
-        isSuperAdmin && !filters.role
-          ? result.items.filter((row) => row.role !== 'BANKER')
-          : result.items
-      setRows(items)
+      setRows(result.items)
       setPagination(result.pagination)
     } catch (caught) {
       setError(caught instanceof ApiClientError ? `${caught.message}${caught.requestId ? ` (${caught.requestId})` : ''}` : 'Could not load')
@@ -216,6 +212,7 @@ export default function UsersPage() {
     { key: 'username', heading: 'USERNAME' },
     { key: 'display', heading: 'DISPLAY NAME' },
     { key: 'role', heading: 'ROLE' },
+    { key: 'exchange', heading: 'EXCHANGE' },
     { key: 'supervisor', heading: 'SUPERVISOR' },
     { key: 'menus', heading: 'MENUS' },
     { key: 'scope', heading: 'SCOPE' },
@@ -230,7 +227,7 @@ export default function UsersPage() {
         meta={
           isSuperAdmin ? (
             <>
-              Staff accounts (Admin, Operator, Auditor). Bankers are managed under{' '}
+              Staff accounts (Admin, Operator, Auditor) and Exchange Master logins. Bankers are managed under{' '}
               <Link href="/bankers" className="font-semibold text-qp-primary underline-offset-2 hover:underline">
                 Banker Master
               </Link>
@@ -262,7 +259,7 @@ export default function UsersPage() {
       >
         {isBanker ? null : (
           <FormField label="Role">
-            <Select value={filters.role} onChange={(event) => void setFilters({ role: event.target.value })} aria-label="Role">
+            <Select value={filters.role} onChange={(event) => void setFilters({ role: event.target.value, page: 1 })} aria-label="Role">
               <option value="">All staff roles</option>
               {STAFF_FILTER_ROLES.map((role) => (
                 <option key={role} value={role}>{roleLabel(role)}</option>
@@ -271,7 +268,7 @@ export default function UsersPage() {
           </FormField>
         )}
         <FormField label="Status">
-          <Select value={filters.status} onChange={(event) => void setFilters({ status: event.target.value })} aria-label="Status">
+          <Select value={filters.status} onChange={(event) => void setFilters({ status: event.target.value, page: 1 })} aria-label="Status">
             <option value="">All statuses</option>
             {USER_STATUSES.map((status) => (
               <option key={status} value={status}>{status}</option>
@@ -279,7 +276,7 @@ export default function UsersPage() {
           </Select>
         </FormField>
         <FormField label="Search">
-          <Input placeholder="Search" value={filters.q} onChange={(event) => void setFilters({ q: event.target.value })} aria-label="Search" />
+          <Input placeholder="Search" value={filters.q} onChange={(event) => void setFilters({ q: event.target.value, page: 1 })} aria-label="Search" />
         </FormField>
       </FilterBar>
       {creating ? (
@@ -366,6 +363,7 @@ export default function UsersPage() {
             username: row.username,
             display: row.display_name,
             role: roleLabel(row.role),
+            exchange: row.merchant_code ?? '—',
             supervisor: row.supervisor_username ?? '—',
             menus: isBanker
               ? row.menus.filter((grant) => grant.can_view).map((grant) => grant.menu_code).join(', ')

@@ -142,7 +142,7 @@ export function BarChart({
             {data.map((datum, index) => (
               <span
                 key={datum.id}
-                className="min-w-0 flex-1 truncate text-center text-[10px]"
+                className="min-w-0 flex-1 px-0.5 text-center text-[10px] leading-tight [overflow-wrap:anywhere]"
                 style={{ color: 'var(--qp-text-muted)' }}
                 title={datum.title ?? datum.label}
               >

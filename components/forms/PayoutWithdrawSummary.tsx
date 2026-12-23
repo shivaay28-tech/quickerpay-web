@@ -33,7 +33,7 @@ function SummaryItem({
         {label}
       </p>
       <div className="mt-0.5 flex items-center gap-1.5">
-        <div className="min-w-0 flex-1 truncate text-sm" style={{ color: 'var(--qp-text-primary)' }}>
+        <div className="min-w-0 flex-1 [overflow-wrap:anywhere] text-sm" style={{ color: 'var(--qp-text-primary)' }}>
           {children}
         </div>
         {copyValue !== undefined ? <CopyButton value={copyValue} label={`Copy ${label}`} /> : null}

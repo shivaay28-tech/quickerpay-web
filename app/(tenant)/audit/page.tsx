@@ -1,7 +1,7 @@
 'use client'
 
 import { buttonClassName } from '@/components/ui/Button'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { parseAsInteger, parseAsString, useQueryStates } from 'nuqs'
 import type { AuditLogItem, Pagination } from '@quickerpay/shared-types'
 import { AppShell } from '@/components/layout/AppShell'
@@ -33,6 +33,8 @@ export default function AuditPage() {
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [detail, setDetail] = useState<AuditLogItem | null>(null)
+  /* Every keystroke re-queries, so a slow older reply must not replace a newer one. */
+  const latestLoad = useRef(0)
 
   const queryString = () => {
     const query = new URLSearchParams()
@@ -49,16 +51,19 @@ export default function AuditPage() {
   }
 
   const load = useCallback(async () => {
+    const thisLoad = ++latestLoad.current
     setLoading(true)
     setError(null)
     try {
       const result = await apiListRequest<AuditLogItem>(`/api/v1/audit?${queryString()}`)
+      if (thisLoad !== latestLoad.current) return
       setRows(result.items)
       setPagination(result.pagination)
     } catch (caught) {
+      if (thisLoad !== latestLoad.current) return
       setError(caught instanceof ApiClientError ? caught.message : 'Could not load')
     } finally {
-      setLoading(false)
+      if (thisLoad === latestLoad.current) setLoading(false)
     }
   }, [filters.page, filters.page_size, filters.date_from, filters.date_to, filters.actor, filters.action, filters.entity_type, filters.ip, filters.request_id])
 
@@ -130,7 +135,12 @@ export default function AuditPage() {
             ),
             role: row.role ?? '—',
             action: row.action,
-            entity: row.entity_type ?? '—',
+            entity: row.entity_name ? (
+              <>
+                {row.entity_type}
+                <span className="block font-semibold text-qp-ink">{row.entity_name}</span>
+              </>
+            ) : (row.entity_type ?? '—'),
             before: row.before ? 'view' : '—',
             after: row.after ? 'view' : '—',
             ip: row.ip ?? '—',
@@ -144,7 +154,7 @@ export default function AuditPage() {
       )}
       {detail ? (
         <aside className="mt-2 rounded border border-qp-border bg-qp-card p-2 text-xs">
-          <p className="mb-1 font-medium">{detail.action}</p>
+          <p className="mb-1 font-medium">{detail.entity_name ? `${detail.action} · ${detail.entity_name}` : detail.action}</p>
           <pre className="overflow-auto whitespace-pre-wrap text-[10px]">{JSON.stringify({ before: detail.before, after: detail.after }, null, 2)}</pre>
           <button type="button" className={buttonClassName('secondary', 'sm', 'mt-1')} onClick={() => setDetail(null)}>Close</button>
         </aside>

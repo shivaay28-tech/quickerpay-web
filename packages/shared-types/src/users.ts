@@ -33,6 +33,8 @@ export interface UserListItem {
   email: string | null
   mobile: string | null
   user_code: string | null
+  /** The Exchange Master a portal login (Owner or Staff) belongs to. Null for every other role. */
+  merchant_code: string | null
   /** Banker daily deposit ceiling in paise. Null for non-Banker roles. */
   exposure_limit_minor: number | null
   /** Banker inclusive gateway Pay-In floor (paise). Null for non-Banker. */

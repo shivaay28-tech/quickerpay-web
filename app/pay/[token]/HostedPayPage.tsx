@@ -650,7 +650,7 @@ export function HostedPayPage({ token }: { token: string }) {
                           <QrImage qr={qr} alt={`UPI QR for ${view.upi ?? ''}`} />
                         </div>
                         <div className="flex max-w-full items-center gap-2 px-2.5 py-1 rounded-lg bg-qp-card border border-qp-border">
-                          <span className="truncate text-xs sm:text-sm font-semibold text-qp-ink">
+                          <span className="min-w-0 [overflow-wrap:anywhere] text-center text-xs sm:text-sm font-semibold text-qp-ink">
                             {view.upi}
                           </span>
                           <CopyButton value={view.upi} label="Copy UPI ID" />

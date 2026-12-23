@@ -252,7 +252,7 @@ export function DocumentUpload({
             </div>
           )}
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium" style={{ color: 'var(--qp-text-primary)' }}>
+            <p className="[overflow-wrap:anywhere] text-sm font-medium" style={{ color: 'var(--qp-text-primary)' }}>
               {value.name}
             </p>
             <p className="text-[11px]" style={{ color: 'var(--qp-text-muted)' }}>

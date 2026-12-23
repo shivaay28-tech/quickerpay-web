@@ -11,6 +11,8 @@ export interface AuditLogItem {
   action: string
   entity_type: string | null
   entity_id: string | null
+  /** Username of the affected user when `entity_type` is `user`; null for every other entity. */
+  entity_name: string | null
   before: Record<string, unknown> | null
   after: Record<string, unknown> | null
   ip: string | null
