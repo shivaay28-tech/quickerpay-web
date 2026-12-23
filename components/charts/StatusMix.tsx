@@ -61,7 +61,7 @@ export function StatusMix({
             <>
               <span className="flex min-w-0 items-center gap-1">
                 <span className="h-1.5 w-1.5 shrink-0 rounded-sm" style={{ backgroundColor: statusColor(slice.status) }} aria-hidden="true" />
-                <span className="truncate">{slice.status}</span>
+                <span className="min-w-0 [overflow-wrap:anywhere]">{slice.status}</span>
               </span>
               <span className="text-right qp-tabular" style={{ color: 'var(--qp-text-muted)' }}>{formatTenths(pctTenths)}%</span>
               <span className="text-right qp-tabular">{slice.count}</span>

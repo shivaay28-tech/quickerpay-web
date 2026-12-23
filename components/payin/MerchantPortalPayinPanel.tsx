@@ -278,7 +278,7 @@ export function MerchantPortalPayinPanel({
                   )}
                 </div>
                 <div className="mt-2 flex items-center justify-center gap-2">
-                  <span className="truncate text-sm font-semibold text-qp-ink">{view.upi}</span>
+                  <span className="min-w-0 [overflow-wrap:anywhere] text-center text-sm font-semibold text-qp-ink">{view.upi}</span>
                   <CopyButton value={view.upi} label="Copy UPI ID" />
                 </div>
               </div>

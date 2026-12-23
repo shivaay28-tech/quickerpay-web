@@ -57,7 +57,7 @@ export function FilterBar({
         {open ? (
           /* Fields are flex items of the form: they fill each line first and the
              button group takes the space left at the end of the last line. */
-          <div className="contents [&>*]:min-w-0 [&>*]:max-w-[300px] [&>*]:flex-[1_1_150px]">
+          <div className="contents [&>*]:min-w-0 [&>*]:max-w-[300px] [&>*]:flex-[1_1_150px] [&>*:has(select)]:flex-[1_1_190px]">
             {children}
           </div>
         ) : (
@@ -189,31 +189,35 @@ export function StatCard({
 }) {
   const t = STAT_TONE_PALETTE[tone]
   const Icon = icon ?? statIconFor(label)
+  /* Values are never cut off. A narrow card gives the value its own full-width line
+     under the icon and label, and the text scales with the card before it wraps. */
   const inner = (
-    <>
-      <span
-        className="grid h-10 w-10 shrink-0 place-items-center rounded-full sm:h-12 sm:w-12 [&_svg]:h-[19px] [&_svg]:w-[19px] sm:[&_svg]:h-[22px] sm:[&_svg]:w-[22px]"
-        style={{ backgroundColor: `var(--qp-tone-${t}-icon-bg)`, color: `var(--qp-tone-${t}-icon)` }}
-        aria-hidden="true"
-      >
-        <Icon size={22} strokeWidth={1.9} />
-      </span>
-      <div className="flex min-w-0 flex-col">
+    <div className="w-full min-w-0 [container-type:inline-size]">
+      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2.5 sm:gap-x-3.5">
+        <span
+          className="grid h-10 w-10 shrink-0 place-items-center rounded-full sm:h-12 sm:w-12 [&_svg]:h-[19px] [&_svg]:w-[19px] sm:[&_svg]:h-[22px] sm:[&_svg]:w-[22px] [@container(min-width:250px)]:row-span-2"
+          style={{ backgroundColor: `var(--qp-tone-${t}-icon-bg)`, color: `var(--qp-tone-${t}-icon)` }}
+          aria-hidden="true"
+        >
+          <Icon size={22} strokeWidth={1.9} />
+        </span>
         <p
-          className="line-clamp-2 text-[10.5px] font-bold uppercase leading-tight tracking-[0.03em] sm:text-xs"
+          className="text-[10.5px] font-bold uppercase leading-tight tracking-[0.03em] [overflow-wrap:anywhere] sm:text-xs [@container(min-width:250px)]:self-end"
           style={{ color: `var(--qp-tone-${t}-label)` }}
         >
           {label}
         </p>
-        <div className="mt-1 truncate text-lg font-bold leading-tight tracking-[-0.02em] text-qp-primary qp-tabular sm:text-[22px]">
-          {children}
+        <div className="col-span-2 mt-1 min-w-0 [@container(min-width:250px)]:col-span-1 [@container(min-width:250px)]:col-start-2 [@container(min-width:250px)]:self-start">
+          <div className="text-[length:clamp(14px,10.5cqw,22px)] font-bold leading-tight tracking-[-0.02em] text-qp-primary qp-tabular [overflow-wrap:anywhere]">
+            {children}
+          </div>
+          {hint ? <div className="mt-1 text-xs text-qp-subtle [overflow-wrap:anywhere]">{hint}</div> : null}
         </div>
-        {hint ? <div className="mt-1 truncate text-xs text-qp-subtle">{hint}</div> : null}
       </div>
-    </>
+    </div>
   )
 
-  const cls = 'flex min-h-[96px] min-w-0 items-center gap-2.5 rounded-qp-card border p-3 sm:min-h-[110px] sm:gap-3.5 sm:p-4'
+  const cls = 'flex min-h-[96px] min-w-0 items-center rounded-qp-card border p-3 sm:min-h-[110px] sm:p-4'
   const cardStyle: React.CSSProperties = {
     backgroundColor: `var(--qp-tone-${t}-bg)`,
     borderColor: `var(--qp-tone-${t}-border)`,

@@ -120,7 +120,7 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
   return (
     <div className="min-w-0">
       <p className="text-xs font-semibold uppercase tracking-wide text-qp-subtle">{label}</p>
-      <div className="mt-1 truncate text-sm font-semibold text-qp-ink">{children}</div>
+      <div className="mt-1 [overflow-wrap:anywhere] text-sm font-semibold text-qp-ink">{children}</div>
     </div>
   )
 }

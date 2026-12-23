@@ -235,7 +235,7 @@ export function HeaderToggles({
         title={roleLabel(user.role)}
       >
         <UserAvatar name={user.display_name} />
-        <span className="hidden max-w-[10rem] truncate text-xs font-bold uppercase tracking-[0.02em] text-qp-ink-2 sm:inline">
+        <span className="hidden max-w-[10rem] text-xs font-bold uppercase leading-tight [overflow-wrap:anywhere] tracking-[0.02em] text-qp-ink-2 sm:inline">
           {user.display_name}
         </span>
       </a>

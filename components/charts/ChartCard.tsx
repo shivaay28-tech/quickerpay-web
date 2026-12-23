@@ -53,9 +53,9 @@ export function ChartCard({
         className="flex min-h-[56px] flex-wrap items-center justify-between gap-2 border-b border-[var(--qp-row-border)] px-5 py-3.5"
       >
         <div className="min-w-0">
-          <h2 className="truncate text-base font-bold tracking-[-0.01em] text-qp-primary">{title}</h2>
+          <h2 className="[overflow-wrap:anywhere] text-base font-bold tracking-[-0.01em] text-qp-primary">{title}</h2>
           {subtitle ? (
-            <p className="mt-0.5 truncate text-xs text-qp-subtle">{subtitle}</p>
+            <p className="mt-0.5 [overflow-wrap:anywhere] text-xs text-qp-subtle">{subtitle}</p>
           ) : null}
         </div>
         {actions ? <div className="flex shrink-0 items-center gap-1.5">{actions}</div> : null}

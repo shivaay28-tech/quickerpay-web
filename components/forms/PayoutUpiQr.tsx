@@ -70,7 +70,7 @@ export function PayoutUpiQr({
         </div>
       )}
       <div className="flex max-w-full items-center gap-1.5">
-        <span className="truncate text-sm font-medium" style={{ color: 'var(--qp-text-primary)' }}>
+        <span className="min-w-0 [overflow-wrap:anywhere] text-center text-sm font-medium" style={{ color: 'var(--qp-text-primary)' }}>
           {upi}
         </span>
         <CopyButton value={upi} label="Copy UPI" />
