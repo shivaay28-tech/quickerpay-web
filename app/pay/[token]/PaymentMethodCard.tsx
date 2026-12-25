@@ -14,7 +14,7 @@ interface PaymentMethodCardProps {
 }
 
 /** Crisp inline SVG for UPI */
-function UpiIcon({ className = 'w-6 h-6' }: { className?: string }) {
+export function UpiIcon({ className = 'w-6 h-6' }: { className?: string }) {
   return (
     <svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" className={className}>
       <rect width="40" height="40" rx="10" fill="url(#upi-grad)" />
@@ -37,7 +37,7 @@ function UpiIcon({ className = 'w-6 h-6' }: { className?: string }) {
 }
 
 /** Crisp inline SVG for Tether USDT */
-function UsdtIcon({ className = 'w-6 h-6' }: { className?: string }) {
+export function UsdtIcon({ className = 'w-6 h-6' }: { className?: string }) {
   return (
     <svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" className={className}>
       <rect width="40" height="40" rx="10" fill="url(#usdt-grad)" />
