@@ -5,6 +5,7 @@ import QRCode from 'qrcode'
 import type { GatewayPayPageView, PayinPaymentMethod, PaymentMethod } from '@quickerpay/shared-types'
 import { Clock, Paperclip, ShieldCheck, Lock, RefreshCw, Smartphone } from 'lucide-react'
 import { PaymentMethodCard } from './PaymentMethodCard'
+import { PaymentMethodPicker } from './PaymentMethodPicker'
 import { BrandLockup } from '@/components/brand/BrandLockup'
 import { DocumentUpload } from '@/components/forms/DocumentUpload'
 import { FormField } from '@/components/forms/FormField'
@@ -233,6 +234,8 @@ export function HostedPayPage({ token }: { token: string }) {
   const [changingQr, setChangingQr] = useState(false)
   const [autoSelectingUpi, setAutoSelectingUpi] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
+  /** Where submitError shows: under the method cards after a failed switch, else under the reference field. */
+  const [errorAtMethods, setErrorAtMethods] = useState(false)
   const [celebrateFrom, setCelebrateFrom] = useState<number | null>(null)
 
   const load = useCallback(async () => {
@@ -468,6 +471,9 @@ export function HostedPayPage({ token }: { token: string }) {
   const expired = remaining === '00:00'
   const isUrgent = view?.expires_at ? Math.max(0, Math.floor((new Date(view.expires_at).getTime() - now) / 1000)) <= 120 : false
   const instructions = view?.pay_instructions ?? {}
+  const showMethodPicker = canSwitchMethod && !expired
+  const methodError = showMethodPicker && errorAtMethods ? submitError : null
+  const fieldError = methodError ? null : submitError
 
   const proofAttach = (
     <OptionalProofAttach
@@ -494,7 +500,9 @@ export function HostedPayPage({ token }: { token: string }) {
 
   return (
     <main className="min-h-screen flex items-start sm:items-center justify-center p-2 sm:p-6 py-2 sm:py-6 bg-qp-muted bg-[radial-gradient(#cbd5e1_1px,transparent_1px)] [background-size:16px_16px]">
-      <div className="w-full max-w-[460px] rounded-2xl sm:rounded-3xl border border-qp-border bg-qp-card shadow-[0_20px_50px_-12px_rgba(15,23,42,0.12),0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden transition-all">
+      <div
+        className={`w-full ${showMethodPicker ? 'max-w-[460px] md:max-w-[880px]' : 'max-w-[460px]'} rounded-2xl sm:rounded-3xl border border-qp-border bg-qp-card shadow-[0_20px_50px_-12px_rgba(15,23,42,0.12),0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden transition-all`}
+      >
         {/* Top Header Bar */}
         <div className="px-4 sm:px-6 py-2.5 sm:py-3 border-b border-qp-border flex items-center justify-between bg-qp-card">
           <BrandLockup size="sm" tone="light" subtitle={SUBTITLE[method]} />
@@ -533,42 +541,68 @@ export function HostedPayPage({ token }: { token: string }) {
         ) : null}
 
         {state === 'ready' && view ? (
-          <>
-            {/* Amount Banner */}
-            <div className="bg-qp-muted px-4 sm:px-6 py-3 border-b border-qp-border text-center">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-qp-subtle">
-                Amount to Pay
-              </p>
-              <p className="mt-0.5 text-2xl sm:text-3xl font-extrabold tracking-tight text-qp-ink">
-                <MoneyDisplay amountMinor={view.amount_minor} />
-              </p>
-              <div className="mt-1.5 flex items-center justify-center gap-2">
-                <span className="font-mono text-xs px-2.5 py-0.5 rounded-md bg-qp-card border border-qp-border text-qp-ink-2 shadow-2xs">
-                  {view.transaction_number}
-                </span>
-                <CopyButton value={view.transaction_number} label="Copy TXN ID" />
+          <div className={showMethodPicker ? 'md:grid md:min-h-[540px] md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]' : undefined}>
+            <div className={showMethodPicker ? 'md:border-r md:border-qp-border md:bg-qp-muted' : undefined}>
+              {/* Amount Banner */}
+              <div
+                className={`bg-qp-muted px-4 sm:px-6 py-3 border-b border-qp-border text-center ${
+                  showMethodPicker ? 'md:border-b-0 md:pb-5 md:pt-6 md:text-left' : ''
+                }`}
+              >
+                <p className="text-[11px] font-bold uppercase tracking-wider text-qp-subtle">
+                  Amount to Pay
+                </p>
+                <p className="mt-0.5 text-2xl sm:text-3xl font-extrabold tracking-tight text-qp-ink">
+                  <MoneyDisplay amountMinor={view.amount_minor} />
+                </p>
+                <div
+                  className={`mt-1.5 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1.5 ${
+                    showMethodPicker ? 'md:justify-start' : ''
+                  }`}
+                >
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-xs px-2.5 py-0.5 rounded-md bg-qp-card border border-qp-border text-qp-ink-2 shadow-2xs">
+                      {view.transaction_number}
+                    </span>
+                    <CopyButton value={view.transaction_number} label="Copy TXN ID" />
+                  </div>
+
+                  {!isTerminal && !submitted && remaining ? (
+                    <div
+                      className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold ${
+                        isUrgent
+                          ? 'bg-qp-warning-bg text-qp-warning border border-[var(--qp-warning-border)] animate-pulse'
+                          : 'bg-qp-card text-qp-ink-2 border border-qp-border shadow-2xs'
+                      }`}
+                    >
+                      <Clock className={`w-3.5 h-3.5 ${isUrgent ? 'text-qp-warning' : 'text-qp-subtle'}`} />
+                      <span>
+                        Pay within <span className="tabular-nums font-bold">{remaining}</span>
+                      </span>
+                    </div>
+                  ) : null}
+                </div>
               </div>
 
-              {!isTerminal && !submitted && remaining ? (
-                <div className="mt-2 flex items-center justify-center">
-                  <div
-                    className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold ${
-                      isUrgent
-                        ? 'bg-qp-warning-bg text-qp-warning border border-[var(--qp-warning-border)] animate-pulse'
-                        : 'bg-qp-card text-qp-ink-2 border border-qp-border shadow-2xs'
-                    }`}
-                  >
-                    <Clock className={`w-3.5 h-3.5 ${isUrgent ? 'text-qp-warning' : 'text-qp-subtle'}`} />
-                    <span>
-                      Pay within <span className="tabular-nums font-bold">{remaining}</span>
-                    </span>
-                  </div>
+              {showMethodPicker ? (
+                <div className="flex flex-col gap-2.5 px-3 pt-3 md:px-6 md:pb-6 md:pt-0">
+                  <PaymentMethodPicker
+                    current={method}
+                    switchable={switchableMethods.map((item) => item.payment_method)}
+                    loadingMethod={loadingMethod}
+                    disabled={submitting || Boolean(loadingMethod)}
+                    onSelect={(paymentMethod) => {
+                      setErrorAtMethods(true)
+                      void selectMethod(paymentMethod)
+                    }}
+                  />
+                  <ErrorAlert message={methodError} />
                 </div>
               ) : null}
             </div>
 
             {/* Main Interactive Content */}
-            <div className="p-3 flex flex-col gap-2.5">
+            <div className={`p-3 flex flex-col gap-2.5 ${showMethodPicker ? 'md:p-6' : ''}`}>
               {view.status === 'COMPLETED' ? (
                 <div className="py-2 text-center">
                   <ErrorAlert type="success" message="Payment received successfully. Thank you!" />
@@ -659,7 +693,10 @@ export function HostedPayPage({ token }: { token: string }) {
                           <button
                             type="button"
                             disabled={submitting || changingQr || Boolean(loadingMethod)}
-                            onClick={() => void changeQr()}
+                            onClick={() => {
+                              setErrorAtMethods(false)
+                              void changeQr()
+                            }}
                             className="mt-0.5 flex w-full items-center justify-center gap-2 rounded-xl border border-qp-border-dark bg-qp-primary-light px-3 py-2 text-sm font-semibold text-qp-primary shadow-2xs transition-colors hover:bg-qp-primary-light disabled:cursor-not-allowed disabled:opacity-60"
                           >
                             <RefreshCw className={`h-4 w-4 shrink-0 ${changingQr ? 'animate-spin' : ''}`} aria-hidden />
@@ -716,10 +753,16 @@ export function HostedPayPage({ token }: { token: string }) {
                   ) : null}
 
                   {!awaitingMethod ? (
-                    <form className="mt-0.5 flex flex-col gap-2" onSubmit={(event) => void handleReference(event)}>
+                    <form
+                      className="mt-0.5 flex flex-col gap-2"
+                      onSubmit={(event) => {
+                        setErrorAtMethods(false)
+                        void handleReference(event)
+                      }}
+                    >
                       {method === 'USDT_TRC20' ? (
                         <>
-                          <FormField label="Transaction hash (TxID)" required htmlFor="pay-txid" error={submitError}>
+                          <FormField label="Transaction hash (TxID)" required htmlFor="pay-txid" error={fieldError}>
                             <Input
                               id="pay-txid"
                               autoComplete="off"
@@ -738,7 +781,7 @@ export function HostedPayPage({ token }: { token: string }) {
                         </>
                       ) : method === 'MANUAL_BANK' ? (
                         <>
-                          <FormField label="UTR / reference" required htmlFor="pay-bank-utr" error={submitError}>
+                          <FormField label="UTR / reference" required htmlFor="pay-bank-utr" error={fieldError}>
                             <Input
                               id="pay-bank-utr"
                               inputMode="numeric"
@@ -766,7 +809,7 @@ export function HostedPayPage({ token }: { token: string }) {
                         </>
                       ) : (
                         <>
-                          <FormField label="12-digit UTR" required htmlFor="pay-utr" error={submitError}>
+                          <FormField label="12-digit UTR" required htmlFor="pay-utr" error={fieldError}>
                             <Input
                               id="pay-utr"
                               inputMode="numeric"
@@ -795,31 +838,10 @@ export function HostedPayPage({ token }: { token: string }) {
                       )}
                     </form>
                   ) : null}
-
-                  {canSwitchMethod ? (
-                    <div className="mt-1 border-t border-qp-border pt-2.5">
-                      <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-qp-subtle">
-                        Change payment method
-                      </p>
-                      <div className="flex flex-wrap gap-1.5">
-                        {switchableMethods.map((item) => (
-                          <button
-                            key={item.payment_method}
-                            type="button"
-                            disabled={submitting || Boolean(loadingMethod)}
-                            onClick={() => void selectMethod(item.payment_method)}
-                            className="rounded-lg border border-qp-border bg-qp-card px-2.5 py-1.5 text-xs font-semibold text-qp-ink-2 shadow-2xs transition-colors hover:border-qp-border-dark hover:bg-qp-muted disabled:cursor-not-allowed disabled:opacity-60"
-                          >
-                            {loadingMethod === item.payment_method ? 'Switching…' : item.label}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  ) : null}
                 </>
               ) : null}
             </div>
-          </>
+          </div>
         ) : null}
       </div>
     </main>
