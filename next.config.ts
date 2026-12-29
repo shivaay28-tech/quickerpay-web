@@ -17,6 +17,15 @@ if (existsSync(rootEnv)) {
 
 const apiOrigin = process.env.QP_API_ORIGIN ?? 'http://127.0.0.1:8001'
 
+/**
+ * Every page URL serves two bodies: HTML on a refresh, RSC data on an in-app navigation.
+ * The CDN in front of the web app ignores `Vary: rsc`, so a shared copy can hand the RSC
+ * text to a browser refresh. Pages are therefore never stored by a cache.
+ * Built assets, files with an extension, and the API rewrites keep their own headers.
+ */
+const PAGE_PATHS = '/((?!_next/|api/|health(?:/|$)|.*\\.[^/]+$).*)'
+const NEVER_CACHE = 'private, no-cache, no-store, max-age=0, must-revalidate'
+
 const config: NextConfig = {
   reactStrictMode: true,
   transpilePackages: ['@quickerpay/money', '@quickerpay/shared-types'],
@@ -36,6 +45,10 @@ const config: NextConfig = {
       {
         source: '/:path*',
         headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }],
+      },
+      {
+        source: PAGE_PATHS,
+        headers: [{ key: 'Cache-Control', value: NEVER_CACHE }],
       },
     ]
   },
