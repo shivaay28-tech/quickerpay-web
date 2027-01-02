@@ -13,6 +13,7 @@ import type {
 import { AppShell } from '@/components/layout/AppShell'
 import { PageHeader, PrimaryButton, ErrorAlert, PageLoading } from '@/components/ui/PageHeader'
 import { RateInput } from '@/components/forms/RateInput'
+import { MoneyInput } from '@/components/forms/MoneyInput'
 import { DataTable, EmptyState, StatusBadge, TableSkeleton } from '@/components/ui/FilterBar'
 import { FormShell } from '@/components/forms/FormShell'
 import { FormSection } from '@/components/forms/FormSection'
@@ -80,6 +81,10 @@ export default function MerchantDetailPage() {
   const [history, setHistory] = useState<MerchantRate[]>([])
   const [payinBp, setPayinBp] = useState(0)
   const [payoutBp, setPayoutBp] = useState(0)
+  const [payinMinMinor, setPayinMinMinor] = useState(0)
+  const [payinMaxMinor, setPayinMaxMinor] = useState(0)
+  const [payoutMinMinor, setPayoutMinMinor] = useState(0)
+  const [payoutMaxMinor, setPayoutMaxMinor] = useState(0)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [savingPrimary, setSavingPrimary] = useState(false)
@@ -182,6 +187,10 @@ export default function MerchantDetailPage() {
       setHistory(rates)
       setPayinBp(detail.rates.find((row) => row.rate_kind === 'PAYIN')?.rate_bp ?? 0)
       setPayoutBp(detail.rates.find((row) => row.rate_kind === 'PAYOUT')?.rate_bp ?? 0)
+      setPayinMinMinor(detail.min_payin_limit_minor ?? 0)
+      setPayinMaxMinor(detail.max_payin_limit_minor ?? 0)
+      setPayoutMinMinor(detail.min_payout_limit_minor ?? 0)
+      setPayoutMaxMinor(detail.max_payout_limit_minor ?? 0)
       setAgentUserId(detail.agent_user_id ?? '')
       setAgentPayinBp(detail.agent_rates?.find((row) => row.rate_kind === 'PAYIN')?.rate_bp ?? 0)
       setAgentPayoutBp(detail.agent_rates?.find((row) => row.rate_kind === 'PAYOUT')?.rate_bp ?? 0)
@@ -231,6 +240,14 @@ export default function MerchantDetailPage() {
       toast.error(`Select at least one ${bankerLabel()}, or choose All ${bankerLabel({ plural: true })}.`)
       return
     }
+    if (payinMinMinor > 0 && payinMaxMinor > 0 && payinMaxMinor < payinMinMinor) {
+      toast.error('PayIn Max Limit must be greater than or equal to PayIn Min Limit.')
+      return
+    }
+    if (payoutMinMinor > 0 && payoutMaxMinor > 0 && payoutMaxMinor < payoutMinMinor) {
+      toast.error('Payout Max Limit must be greater than or equal to Payout Min Limit.')
+      return
+    }
     setSavingPrimary(true)
     setError(null)
     try {
@@ -244,6 +261,18 @@ export default function MerchantDetailPage() {
           method: 'POST',
           token: accessToken,
           body: { rate_kind: 'PAYOUT', rate_bp: payoutBp },
+        })
+      }
+      if (isSuperAdmin && canEdit) {
+        await apiRequest(`/api/v1/merchants/${params.id}/txn-limits`, {
+          method: 'PATCH',
+          token: accessToken,
+          body: {
+            min_payin_limit_minor: payinMinMinor > 0 ? payinMinMinor : null,
+            max_payin_limit_minor: payinMaxMinor > 0 ? payinMaxMinor : null,
+            min_payout_limit_minor: payoutMinMinor > 0 ? payoutMinMinor : null,
+            max_payout_limit_minor: payoutMaxMinor > 0 ? payoutMaxMinor : null,
+          },
         })
       }
       if (canEditBankAdmins) {
@@ -751,6 +780,48 @@ export default function MerchantDetailPage() {
                   id="edit-payout"
                   valueBp={payoutBp}
                   onChangeBp={setPayoutBp}
+                  disabled={!canEdit || savingPrimary}
+                />
+              </FormField>
+            </FormGrid>
+            <FormGrid cols={4} className="mt-qp-field-y">
+              <FormField label="PayIn Min Limit" wrap hint="Blank = no minimum">
+                <MoneyInput
+                  key={`payin-min-${merchant.id}-${merchant.min_payin_limit_minor ?? 'none'}`}
+                  id="edit-payin-min"
+                  valueMinor={payinMinMinor}
+                  onChangeMinor={setPayinMinMinor}
+                  live
+                  disabled={!canEdit || savingPrimary}
+                />
+              </FormField>
+              <FormField label="PayIn Max Limit" wrap hint="Blank = no maximum">
+                <MoneyInput
+                  key={`payin-max-${merchant.id}-${merchant.max_payin_limit_minor ?? 'none'}`}
+                  id="edit-payin-max"
+                  valueMinor={payinMaxMinor}
+                  onChangeMinor={setPayinMaxMinor}
+                  live
+                  disabled={!canEdit || savingPrimary}
+                />
+              </FormField>
+              <FormField label="Payout Min Limit" wrap hint="Blank = no minimum">
+                <MoneyInput
+                  key={`payout-min-${merchant.id}-${merchant.min_payout_limit_minor ?? 'none'}`}
+                  id="edit-payout-min"
+                  valueMinor={payoutMinMinor}
+                  onChangeMinor={setPayoutMinMinor}
+                  live
+                  disabled={!canEdit || savingPrimary}
+                />
+              </FormField>
+              <FormField label="Payout Max Limit" wrap hint="Blank = no maximum">
+                <MoneyInput
+                  key={`payout-max-${merchant.id}-${merchant.max_payout_limit_minor ?? 'none'}`}
+                  id="edit-payout-max"
+                  valueMinor={payoutMaxMinor}
+                  onChangeMinor={setPayoutMaxMinor}
+                  live
                   disabled={!canEdit || savingPrimary}
                 />
               </FormField>

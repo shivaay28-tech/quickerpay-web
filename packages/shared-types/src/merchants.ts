@@ -26,6 +26,11 @@ export interface MerchantListItem {
   display_name: string
   status: MerchantStatus
   created_at: string
+  /** NULL = no per-txn Pay-In floor. Inclusive when set. */
+  min_payin_limit_minor: number | null
+  max_payin_limit_minor: number | null
+  min_payout_limit_minor: number | null
+  max_payout_limit_minor: number | null
 }
 
 export interface MerchantDetail extends MerchantListItem {
