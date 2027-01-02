@@ -10,6 +10,7 @@ export function MoneyInput({
   wholeRupees = true,
   live = false,
   placeholder,
+  disabled = false,
 }: {
   id: string
   valueMinor: number | bigint
@@ -19,6 +20,7 @@ export function MoneyInput({
   /** Report every keystroke, not only on blur, for screens that preview a result as you type. */
   live?: boolean
   placeholder?: string
+  disabled?: boolean
 }) {
   const report = (value: string) => {
     try {
@@ -40,6 +42,7 @@ export function MoneyInput({
         inputMode={wholeRupees ? 'numeric' : 'decimal'}
         defaultValue={display}
         placeholder={placeholder}
+        disabled={disabled}
         onChange={live ? (event) => report(event.target.value) : undefined}
         onBlur={(event) => report(event.target.value)}
       />

@@ -12,6 +12,7 @@ import { FormField } from '@/components/forms/FormField'
 import { Input } from '@/components/forms/Input'
 import { Select } from '@/components/forms/Select'
 import { RateInput } from '@/components/forms/RateInput'
+import { MoneyInput } from '@/components/forms/MoneyInput'
 import { CopyButton } from '@/components/ui/CopyButton'
 import { Modal } from '@/components/ui/Modal'
 import { PayoutAuthenticatorReveal } from '@/components/forms/PayoutAuthenticatorReveal'
@@ -32,6 +33,10 @@ export default function NewMerchantPage() {
   const [code, setCode] = useState('')
   const [payinBp, setPayinBp] = useState(400)
   const [payoutBp, setPayoutBp] = useState(200)
+  const [payinMinMinor, setPayinMinMinor] = useState(20_000)
+  const [payinMaxMinor, setPayinMaxMinor] = useState(10_000_000)
+  const [payoutMinMinor, setPayoutMinMinor] = useState(50_000)
+  const [payoutMaxMinor, setPayoutMaxMinor] = useState(10_000_000)
   const [agents, setAgents] = useState<Array<{ id: string; username: string }>>([])
   const [agentId, setAgentId] = useState('')
   const [agentPayinBp, setAgentPayinBp] = useState(0)
@@ -107,6 +112,17 @@ export default function NewMerchantPage() {
       return
     }
 
+    if (payinMinMinor > 0 && payinMaxMinor > 0 && payinMaxMinor < payinMinMinor) {
+      setFieldErrors({ max_payin_limit_minor: 'PayIn Max Limit must be greater than or equal to PayIn Min Limit.' })
+      setError('PayIn Max Limit must be greater than or equal to PayIn Min Limit.')
+      return
+    }
+    if (payoutMinMinor > 0 && payoutMaxMinor > 0 && payoutMaxMinor < payoutMinMinor) {
+      setFieldErrors({ max_payout_limit_minor: 'Payout Max Limit must be greater than or equal to Payout Min Limit.' })
+      setError('Payout Max Limit must be greater than or equal to Payout Min Limit.')
+      return
+    }
+
     setSubmitting(true)
     try {
       const created = await apiRequest<{ id: string }>('/api/v1/merchants', {
@@ -131,6 +147,10 @@ export default function NewMerchantPage() {
             : {}),
           bank_banker_mode: bankAdminMode,
           banker_user_ids: bankAdminMode === 'SELECTED' ? bankAdminIds : [],
+          min_payin_limit_minor: payinMinMinor > 0 ? payinMinMinor : null,
+          max_payin_limit_minor: payinMaxMinor > 0 ? payinMaxMinor : null,
+          min_payout_limit_minor: payoutMinMinor > 0 ? payoutMinMinor : null,
+          max_payout_limit_minor: payoutMaxMinor > 0 ? payoutMaxMinor : null,
         },
       })
 
@@ -218,6 +238,18 @@ export default function NewMerchantPage() {
             </FormField>
             <FormField label="Withdrawal Charge (%)">
               <RateInput id="m-payout" valueBp={payoutBp} onChangeBp={setPayoutBp} />
+            </FormField>
+            <FormField label="PayIn Min Limit" error={fieldErrors.min_payin_limit_minor} hint="Blank = no minimum">
+              <MoneyInput id="m-payin-min" valueMinor={payinMinMinor} onChangeMinor={setPayinMinMinor} live />
+            </FormField>
+            <FormField label="PayIn Max Limit" error={fieldErrors.max_payin_limit_minor} hint="Blank = no maximum">
+              <MoneyInput id="m-payin-max" valueMinor={payinMaxMinor} onChangeMinor={setPayinMaxMinor} live />
+            </FormField>
+            <FormField label="Payout Min Limit" error={fieldErrors.min_payout_limit_minor} hint="Blank = no minimum">
+              <MoneyInput id="m-payout-min" valueMinor={payoutMinMinor} onChangeMinor={setPayoutMinMinor} live />
+            </FormField>
+            <FormField label="Payout Max Limit" error={fieldErrors.max_payout_limit_minor} hint="Blank = no maximum">
+              <MoneyInput id="m-payout-max" valueMinor={payoutMaxMinor} onChangeMinor={setPayoutMaxMinor} live />
             </FormField>
             <FormField label={agentLabel()} error={fieldErrors.agent_user_id}>
               <Select
